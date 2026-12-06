@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Untuk produksi Supabase PostgreSQL, cukup ubah provider menjadi "postgresql"
+  // dan arahkan DATABASE_URL ke connection string Supabase.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. MASTER PROYEK & RAB
+// ==========================================
+
+model Project {
+  id                String   @id @default(cuid())
+  code              String   @unique
+  name              String
+  agency            String   // Instansi Dinas (misal: Dishub Kota Bandung, Dinas PU)
+  location          String?
+  contractValue     Float    // Nilai Kontrak bruto (Rp)
+  taxConsultantRate Float    @default(0.01) // Otomatis 1% dari nilai kontrak
+  taxConsultantFee  Float    // Nilai potongan biaya konsultan pajak (Rp)
+  status            String   @default("SURVEY") // SURVEY | BERJALAN | RETENSI | SELESAI
+  startDate         DateTime?
+  endDate           DateTime?
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  rabItems          RabItem[]
+  cashTransactions  CashTransaction[]
+  mandorKasbons     MandorKasbon[]
+  movementsFrom     StockMovement[] @relation("MovementFromProject")
+  movementsTo       StockMovement[] @relation("MovementToProject")
+
+  @@map("projects")
+}
+
+model RabItem {
+  id          String   @id @default(cuid())
+  projectId   String
+  itemName    String   // Nama material / jasa
+  category    String   @default("MATERIAL") // MATERIAL | JASA
+  unit        String   // btg, unit, m, set, ls
+  contractQty Float    // Qty sesuai kontrak
+  unitCost    Float    // Harga modal satuan (Rp)
+  actualQty   Float    @default(0) // Qty aktual terpasang (deteksi kerja tambah/kurang)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("rab_items")
+}
+
+// ==========================================
+// 2. DOMPET VIRTUAL & ARUS KAS
+// ==========================================
+
+model CashTransaction {
+  id           String   @id @default(cuid())
+  date         DateTime @default(now())
+  type         String   // IN | OUT
+  category     String   // PROYEK | OPERASIONAL_KANTOR | PRIBADI_PRIVE
+  projectId    String?
+  amount       Float
+  description  String
+  referenceNo  String?  // No nota / bukti transfer
+  source       String   @default("MANUAL") // MANUAL | KASBON_CAIR | KASBON_KEMBALI
+  createdBy    String   @default("ADMIN") // OWNER | ADMIN
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([projectId])
+  @@index([date])
+  @@map("cash_transactions")
+}
+
+// ==========================================
+// 3. KASBON & LAPORAN MANDOR
+// ==========================================
+
+model Mandor {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  kasbons   MandorKasbon[]
+
+  @@map("mandors")
+}
+
+model MandorKasbon {
+  id                String   @id @default(cuid())
+  mandorId          String
+  projectId         String
+  date              DateTime @default(now())
+  entryType         String   // CAIR | LAPORAN_NOTA | KEMBALI_KAS
+  amount            Float
+  description       String
+  receiptRef        String?  // No nota lapangan / referensi WA
+  cashTransactionId String?  // Referensi ke transaksi kas jika CAIR / KEMBALI_KAS
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  mandor            Mandor   @relation(fields: [mandorId], references: [id], onDelete: Cascade)
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([mandorId])
+  @@index([projectId])
+  @@map("mandor_kasbon")
+}
+
+// ==========================================
+// 4. GUDANG & MUTASI BARANG
+// ==========================================
+
+model InventoryItem {
+  id          String   @id @default(cuid())
+  sku         String   @unique
+  name        String
+  category    String   // TIANG | LAMPU_LED | KABEL | ANGKUR | PANEL | LAINNYA
+  unit        String   // btg, unit, m, set, pcs
+  stockQty    Float    @default(0)
+  avgUnitCost Float    @default(0) // Harga modal satuan rata-rata
+  minStock    Float    @default(5)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  movements   StockMovement[]
+
+  @@map("inventory_items")
+}
+
+model StockMovement {
+  id            String   @id @default(cuid())
+  date          DateTime @default(now())
+  itemId        String
+  movementType  String   // MASUK_SUPPLIER | KELUAR_PROYEK | PINJAM_ANTAR_PROYEK | RETUR
+  qty           Float
+  unitCost      Float
+  totalCost     Float
+  fromProjectId String?
+  toProjectId   String?
+  suratJalanNo  String?
+  supplierName  String?
+  driverName    String?
+  receiverName  String?
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  item          InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  fromProject   Project?      @relation("MovementFromProject", fields: [fromProjectId], references: [id], onDelete: SetNull)
+  toProject     Project?      @relation("MovementToProject", fields: [toProjectId], references: [id], onDelete: SetNull)
+
+  @@index([itemId])
+  @@index([fromProjectId])
+  @@index([toProjectId])
+  @@map("stock_movements")
+}

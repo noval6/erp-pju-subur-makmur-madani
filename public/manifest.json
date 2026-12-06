@@ -1,0 +1,18 @@
+{
+  "name": "PJU ERP Pro — Manajemen Proyek Kontraktor PJU",
+  "short_name": "PJU ERP",
+  "description": "Aplikasi ERP responsif untuk kontraktor pemasangan Penerangan Jalan Umum (PJU) klien pemerintah.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
