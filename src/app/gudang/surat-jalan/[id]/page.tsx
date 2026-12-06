@@ -48,7 +48,7 @@ export default async function SuratJalanPage({
       </div>
 
       {/* Lembar Surat Jalan Cetak */}
-      <div className="mx-auto max-w-3xl rounded-xl border border-slate-300 bg-white p-6 sm:p-10 shadow-xs print:border-0 print:shadow-none print:p-0">
+      <div className="mx-auto max-w-3xl rounded-xl border border-slate-300 bg-white text-slate-900 p-6 sm:p-10 shadow-xs print:border-0 print:shadow-none print:p-0">
         {/* Kop Perusahaan */}
         <div className="flex items-start justify-between border-b-2 border-slate-900 pb-4">
           <div className="flex items-center gap-3">
