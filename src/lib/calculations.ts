@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { ensureSeeded } from "./auto-seed";
 
 export type BudgetHealth = "SAFE" | "WARNING" | "OVERBUDGET";
 
@@ -54,6 +55,7 @@ export function getBudgetHealth(usagePct: number): BudgetHealth {
 export async function getProjectsWithFinancials(): Promise<
   ProjectFinancialSummary[]
 > {
+  await ensureSeeded();
   const projects = await prisma.project.findMany({
     orderBy: [{ createdAt: "desc" }],
     include: {
