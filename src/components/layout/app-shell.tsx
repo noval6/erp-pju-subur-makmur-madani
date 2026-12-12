@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutGrid,
   FolderKanban,
@@ -14,11 +14,20 @@ import {
   LampFloor,
   ShieldCheck,
   UserCog,
+  LogOut,
+  FileSpreadsheet,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 
 type UserRole = "OWNER" | "ADMIN";
+
+export interface ShellUser {
+  displayName: string;
+  username: string;
+  role: UserRole;
+}
 
 const NAV_GROUPS = [
   {
@@ -38,6 +47,12 @@ const NAV_GROUPS = [
     items: [
       { href: "/arus-kas", label: "Arus Kas", shortLabel: "Kas", icon: Wallet },
       {
+        href: "/import-excel",
+        label: "Import Excel & Rekonsiliasi",
+        shortLabel: "Import",
+        icon: FileSpreadsheet,
+      },
+      {
         href: "/kasbon",
         label: "Kasbon Mandor",
         shortLabel: "Kasbon",
@@ -53,7 +68,17 @@ const NAV_GROUPS = [
   },
 ];
 
-const FLAT_NAV = NAV_GROUPS.flatMap((g) => g.items);
+const OWNER_NAV = {
+  title: "Owner",
+  items: [
+    { href: "/pengaturan", label: "Akun & Akses", shortLabel: "Akun", icon: Settings },
+  ],
+};
+
+// Navigasi bawah HP: maks 5 ikon
+const MOBILE_NAV = NAV_GROUPS.flatMap((g) => g.items).filter(
+  (i) => i.href !== "/import-excel"
+);
 
 function getPageTitle(pathname: string) {
   if (pathname === "/") return "Portfolio Overview";
@@ -61,25 +86,38 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith("/arus-kas")) return "Dompet Virtual & Arus Kas";
   if (pathname.startsWith("/kasbon")) return "Kasbon & Laporan Mandor";
   if (pathname.startsWith("/gudang")) return "Gudang Material & Surat Jalan";
+  if (pathname.startsWith("/import-excel")) return "Import Excel & Rekonsiliasi Bank";
+  if (pathname.startsWith("/pengaturan")) return "Akun & Akses";
   return "Matrix PJU";
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  user,
+}: {
+  children: React.ReactNode;
+  user: ShellUser;
+}) {
   const pathname = usePathname();
+  const router = useRouter();
   const { theme, toggleTheme, setTheme } = useTheme();
-  const [role, setRole] = React.useState<UserRole>("OWNER");
+  const role = user.role;
+  const navGroups = role === "OWNER" ? [...NAV_GROUPS, OWNER_NAV] : NAV_GROUPS;
+  const [loggingOut, setLoggingOut] = React.useState(false);
 
   React.useEffect(() => {
-    const saved = window.localStorage.getItem("pju_erp_role") as UserRole | null;
-    if (saved === "OWNER" || saved === "ADMIN") {
-      setRole(saved);
-    }
-  }, []);
+    // Disimpan agar komponen lama yang membaca peran tetap konsisten (server tetap memvalidasi).
+    window.localStorage.setItem("pju_erp_role", role);
+  }, [role]);
 
-  const setNextRole = (nextRole: UserRole) => {
-    setRole(nextRole);
-    window.localStorage.setItem("pju_erp_role", nextRole);
-  };
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.refresh();
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F5F8] text-slate-900 transition-colors duration-200 dark:bg-[#0B0D12] dark:text-slate-100 flex flex-col lg:flex-row">
@@ -107,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Navigation Groups */}
         <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-6">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.title}>
               <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
                 {group.title}
@@ -177,31 +215,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          {/* Role Switcher */}
-          <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E6E8F0] p-1 dark:border-[#232838]">
+          {/* Akun yang sedang login */}
+          <div className="flex items-center gap-2 rounded-xl border border-[#E6E8F0] p-2 dark:border-[#232838]">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
+              {role === "OWNER" ? (
+                <ShieldCheck className="h-4 w-4" />
+              ) : (
+                <UserCog className="h-4 w-4" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                {user.displayName}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                {role === "OWNER" ? "Owner · akses penuh" : "Admin"}
+              </p>
+            </div>
             <button
               type="button"
-              onClick={() => setNextRole("OWNER")}
-              className={cn(
-                "press-effect flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold cursor-pointer",
-                role === "OWNER"
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-              )}
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="press-effect flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-[#1E2332] cursor-pointer"
+              aria-label="Keluar"
+              title="Keluar"
             >
-              <ShieldCheck className="h-3.5 w-3.5" /> Owner
-            </button>
-            <button
-              type="button"
-              onClick={() => setNextRole("ADMIN")}
-              className={cn(
-                "press-effect flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-semibold cursor-pointer",
-                role === "ADMIN"
-                  ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-              )}
-            >
-              <UserCog className="h-3.5 w-3.5" /> Admin
+              <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -244,23 +283,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </button>
 
-            {/* Mobile Role Pill */}
+            {/* Mobile: peran + keluar */}
             <button
               type="button"
-              onClick={() => setNextRole(role === "OWNER" ? "ADMIN" : "OWNER")}
+              onClick={handleLogout}
+              disabled={loggingOut}
               className="press-effect lg:hidden inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E6E8F0] bg-white px-3 text-xs font-semibold text-slate-700 dark:border-[#282E40] dark:bg-[#171B26] dark:text-slate-200 cursor-pointer"
+              title="Keluar"
             >
               {role === "OWNER" ? (
-                <>
-                  <ShieldCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                  Owner
-                </>
+                <ShieldCheck className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
               ) : (
-                <>
-                  <UserCog className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                  Admin
-                </>
+                <UserCog className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
               )}
+              {role === "OWNER" ? "Owner" : "Admin"}
+              <LogOut className="h-3.5 w-3.5 text-slate-400" />
             </button>
           </div>
         </header>
@@ -274,7 +311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* MOBILE BOTTOM NAVIGATION */}
       <nav className="no-print fixed bottom-0 inset-x-0 z-30 border-t border-[#E6E8F0] bg-white/95 backdrop-blur-md lg:hidden dark:border-[#232838] dark:bg-[#0F121A]/95">
         <div className="grid grid-cols-5 h-16">
-          {FLAT_NAV.map((item) => {
+          {MOBILE_NAV.map((item) => {
             const isActive =
               item.href === "/"
                 ? pathname === "/"

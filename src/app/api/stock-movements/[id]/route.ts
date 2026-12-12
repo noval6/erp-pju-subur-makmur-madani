@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
   try {
     const { id } = await params;
     const movement = await prisma.stockMovement.findUnique({ where: { id } });

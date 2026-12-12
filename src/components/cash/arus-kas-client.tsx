@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Plus,
   Table2,
@@ -13,6 +14,7 @@ import {
   Wallet,
   Copy,
   CheckCircle2,
+  FileSpreadsheet,
 } from "lucide-react";
 import { formatIDR, formatDateID, cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -34,6 +36,7 @@ export interface CashTxDTO {
   referenceNo: string | null;
   source: string;
   createdBy: string;
+  bankReconciled: boolean;
 }
 
 export interface SimpleProject {
@@ -287,6 +290,12 @@ export function ArusKasClient({
             <Table2 className="h-4 w-4" />
             {showBatch ? "Tutup Input Massal" : "Input Massal (Spreadsheet)"}
           </Button>
+          <Link href="/import-excel">
+            <Button variant="outline">
+              <FileSpreadsheet className="h-4 w-4" />
+              Import Excel
+            </Button>
+          </Link>
           <Button onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" />
             Catat Transaksi
@@ -668,9 +677,19 @@ export function ArusKasClient({
                                   ? `${tx.projectCode} · ${tx.projectName}`
                                   : "Non-Proyek"}
                               </span>
-                              {tx.source !== "MANUAL" && (
+                              {tx.source.startsWith("KASBON") && (
                                 <span className="rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
                                   Auto Kasbon
+                                </span>
+                              )}
+                              {tx.source === "IMPORT_EXCEL" && (
+                                <span className="rounded-md border border-blue-500/25 bg-blue-500/10 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:text-blue-400">
+                                  Import Excel
+                                </span>
+                              )}
+                              {tx.bankReconciled && (
+                                <span className="inline-flex items-center gap-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
+                                  <CheckCircle2 className="h-2.5 w-2.5" /> Cocok Bank
                                 </span>
                               )}
                             </div>
@@ -700,7 +719,7 @@ export function ArusKasClient({
                         {formatIDR(tx.amount)}
                       </td>
                       <td className="px-4 py-3.5 text-center">
-                        {tx.source === "MANUAL" ? (
+                        {tx.source === "MANUAL" || tx.source === "IMPORT_EXCEL" ? (
                           <button
                             type="button"
                             onClick={() => handleDelete(tx)}

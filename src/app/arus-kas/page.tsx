@@ -32,6 +32,7 @@ export default async function ArusKasPage() {
     referenceNo: tx.referenceNo,
     source: tx.source,
     createdBy: tx.createdBy,
+    bankReconciled: tx.bankReconciled,
   }));
 
   return (

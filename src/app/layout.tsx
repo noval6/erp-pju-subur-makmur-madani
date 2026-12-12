@@ -3,6 +3,11 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { LoginScreen } from "@/components/auth/login-screen";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -35,11 +40,15 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Tanpa sesi valid, semua halaman diganti layar login — data tidak pernah dikirim ke browser.
+  const user = await getCurrentUser();
+  const needsSetup = user ? false : (await prisma.appUser.count()) === 0;
+
   return (
     <html
       lang="id"
@@ -48,7 +57,11 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased selection:bg-blue-600 selection:text-white">
         <ThemeProvider>
-          <AppShell>{children}</AppShell>
+          {user ? (
+            <AppShell user={user}>{children}</AppShell>
+          ) : (
+            <LoginScreen needsSetup={needsSetup} />
+          )}
         </ThemeProvider>
       </body>
     </html>

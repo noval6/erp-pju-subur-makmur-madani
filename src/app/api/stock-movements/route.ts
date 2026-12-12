@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -23,6 +24,8 @@ const movementSchema = z.object({
 });
 
 export async function GET() {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
   try {
     const movements = await prisma.stockMovement.findMany({
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -43,6 +46,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
   try {
     const body = await request.json();
     const parsed = movementSchema.safeParse(body);

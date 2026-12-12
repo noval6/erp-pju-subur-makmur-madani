@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
   try {
     const { id } = await params;
     const tx = await prisma.cashTransaction.findUnique({ where: { id } });
@@ -14,7 +17,7 @@ export async function DELETE(
         { status: 404 }
       );
     }
-    if (tx.source !== "MANUAL") {
+    if (tx.source !== "MANUAL" && tx.source !== "IMPORT_EXCEL") {
       return NextResponse.json(
         {
           error:

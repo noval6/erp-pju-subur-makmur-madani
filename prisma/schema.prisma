@@ -70,6 +70,9 @@ model CashTransaction {
   referenceNo  String?  // No nota / bukti transfer
   source       String   @default("MANUAL") // MANUAL | KASBON_CAIR | KASBON_KEMBALI
   createdBy    String   @default("ADMIN") // OWNER | ADMIN
+  bankReconciled Boolean  @default(false) // Sudah cocok dengan mutasi bank (import Excel)
+  reconciledAt   DateTime?
+  bankRef        String?  // Sidik jari baris mutasi bank, cegah import ganda
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -78,7 +81,40 @@ model CashTransaction {
   @@index([category])
   @@index([projectId])
   @@index([date])
+  @@index([bankRef])
   @@map("cash_transactions")
+}
+
+// ==========================================
+// 0. AKUN & SESI LOGIN
+// ==========================================
+
+model AppUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  displayName  String
+  role         String   // OWNER | ADMIN
+  passwordHash String
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions     AppSession[]
+
+  @@map("app_users")
+}
+
+model AppSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user      AppUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("app_sessions")
 }
 
 // ==========================================

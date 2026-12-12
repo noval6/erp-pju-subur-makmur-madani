@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -23,6 +24,10 @@ const batchSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
+  // Peran diambil dari sesi login, bukan dari browser
+  const actorRole = auth.user.role;
   try {
     const body = await request.json();
     const parsed = batchSchema.safeParse(body);
@@ -39,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { createdBy, rows } = parsed.data;
+    const { rows } = parsed.data;
 
     const result = await prisma.$transaction(
       rows.map((r) =>
@@ -53,7 +58,7 @@ export async function POST(request: Request) {
             description: r.description.trim(),
             referenceNo: r.referenceNo?.trim() || null,
             source: "MANUAL",
-            createdBy,
+            createdBy: actorRole,
           },
         })
       )

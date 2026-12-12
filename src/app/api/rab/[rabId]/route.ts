@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
@@ -16,6 +17,8 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ rabId: string }> }
 ) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
   try {
     const { rabId } = await params;
     const body = await request.json();
@@ -47,6 +50,8 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ rabId: string }> }
 ) {
+  const auth = await requireApiUser();
+  if (auth.error) return auth.error;
   try {
     const { rabId } = await params;
     await prisma.rabItem.delete({ where: { id: rabId } });
