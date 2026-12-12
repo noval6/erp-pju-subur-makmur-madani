@@ -25,8 +25,9 @@ npm run dev
 ```
 Buka `http://localhost:3000`.
 
-## Migrasi ke Supabase (PostgreSQL) & Deploy ke Vercel
-1. Ubah `provider = "sqlite"` menjadi `provider = "postgresql"` di `prisma/schema.prisma`.
-2. Set environment variable `DATABASE_URL` ke connection string Supabase PostgreSQL Anda.
-3. Jalankan `npx prisma db push` (dan opsional `npm run db:seed`).
-4. Hubungkan repositori GitHub ini ke Vercel dan tambahkan `DATABASE_URL` di Project Environment Variables.
+## Deploy (Vercel + Supabase)
+> Aplikasi ini butuh server & database, jadi **tidak bisa jalan di GitHub Pages**. Hosting di Vercel.
+
+- Database: Supabase project `erp-pju-subur-makmur-madani` (region Singapore). Tabel sudah dibuat; data contoh terisi otomatis saat Dashboard pertama kali dibuka.
+- Di Vercel: import repo ini, lalu tambahkan environment variable `DATABASE_URL` berisi connection string Supabase mode **Transaction pooler** (port `6543`) dan tambahkan `?pgbouncer=true&connection_limit=1` di belakangnya.
+- Build di Vercel memakai script `vercel-build` (`prisma generate && next build`). Kalau schema Prisma berubah, jalankan `npx prisma db push` dari lokal dengan connection string **Direct/Session** (port `5432`).
